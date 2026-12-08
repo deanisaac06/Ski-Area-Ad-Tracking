@@ -40,6 +40,8 @@ jobs:
           REPORT_TO: ${{ secrets.REPORT_TO }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
           APIFY_MONTHLY_BUDGET: ${{ vars.APIFY_MONTHLY_BUDGET }}
+          GOOGLE_MONTHLY_BUDGET: ${{ vars.GOOGLE_MONTHLY_BUDGET }}
+          GH_TOKEN: ${{ github.token }}   # health.py reads the Instagram tracker's run status
           ACTION: ${{ inputs.action || 'auto' }}
         run: |
           case "$ACTION" in

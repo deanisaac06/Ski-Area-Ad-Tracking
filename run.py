@@ -178,6 +178,11 @@ def main():
                 do_report(st, now, week, missing=missing)
             except Exception as e:  # never let the report stop the site rebuild or the AI catch-up
                 print("Report failed:", str(e)[:300])
+    try:
+        __import__("health").run(now)  # emails you if something has been stuck for a few days
+    except Exception as e:
+        print("Health check skipped:", str(e)[:200])
+
     library.build(now)
 
 
