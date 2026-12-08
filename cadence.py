@@ -11,12 +11,15 @@ since the last one, so a later check catches up. Since Nov 2026 a Google check l
 (gfree.py) and pays Apify only for creatives the library doesn't have yet; known ads get their last-shown date
 from the free listing. If the free listing fails, the check falls back to the paid domain search. Meta only shows ads that are live at that moment, so a
 missed Meta check loses ads for good - it stays frequent (and it's cheap).
-Each run takes the weekly-Meta groups first, then the most overdue, then resorts never checked (best
-prospects first), up to MAX_JOBS Apify jobs; the next hourly run carries on.
+Each run takes every due Meta check first (weekly prospects, then the other groups; within a group, resorts
+never checked on Meta come first), and only then Google, up to MAX_JOBS Apify jobs; the next hourly run carries
+on. Meta goes first because a missed Meta check loses ads for good and costs about a cent, while Google is the
+expensive part and a later Google check catches up on what an earlier one missed.
 
-Budget: jobs only start while this period's Apify spend plus the job's likely cost stays under
-APIFY_MONTHLY_BUDGET minus META_RESERVE; prospects' Meta checks may use the reserve too. So when credit runs
-low, everything else pauses first and prospects' Meta keeps going until the period resets. Apify's own limit (default $19 plan) always caps it.
+Budget: Google only spends what's left after holding back enough for every Meta check still due before the
+Apify period resets (meta_reserve(): each resort's Meta checks for the rest of the period, at META_TYPICAL each,
+at least META_RESERVE). Meta checks may use that reserve. So when credit runs low, Google pauses first and Meta
+keeps going until the period resets. Apify's own limit (default $19 plan) always caps it.
 A resort's first check only pulls Google ads shown in the last FIRST_DAYS days (max FIRST_GOOGLE).
 A job that fails is skipped for the rest of the day (data/collect_fails.json) so it can't eat the budget.
 """
@@ -36,7 +39,8 @@ BUDGET = float(os.environ.get("APIFY_MONTHLY_BUDGET") or 18.8)  # just under the
 MAX_JOBS = int(os.environ.get("MAX_JOBS_PER_RUN") or 60)
 GROUPS = {"prospect": (7, 14), "benchmark": (14, 28), "mid": (14, 42), "low": (28, 84)}  # (Meta, Google) days
 NO_GOOGLE_EVERY = 56
-META_RESERVE = float(os.environ.get("APIFY_META_RESERVE") or 1.5)  # last $ of the budget, kept for prospects' Meta
+META_RESERVE = float(os.environ.get("APIFY_META_RESERVE") or 1.5)  # the least kept back for Meta, whatever meta_reserve() says
+META_TYPICAL = 0.012  # a Meta check's usual billed cost (Nov-Dec 2026: ~$0.007), with room to spare
 FIRST_DAYS, FIRST_GOOGLE, GOOGLE_CAP, META_CAP = 120, 30, 50, 150
 PASS_META_CAP = 500  # Ikon / Epic run ~300 live Meta ads
 # A job's likely worst cost, for the budget check. Apify bills about 40% more than runs.csv logs
@@ -46,6 +50,7 @@ GOOGLE_BIG = 100  # Google cap for a resort whose last check came back full (see
 ALERTS = os.path.join(library.DATA, "alerts.json")  # when the 'Meta is broken' email last went out
 FAILS = os.path.join(library.DATA, "collect_fails.json")
 EMPTY = os.path.join(library.DATA, "meta_empty.json")  # {meta:slug: [days its Meta check came back empty]}
+SUSPECT = os.path.join(library.DATA, "meta_suspect.json")  # resorts with recent Meta ads whose checks now come back empty
 
 
 def month_spend(today):
@@ -61,13 +66,31 @@ def month_spend(today):
 
 
 def apify_limits(token):
-    """(monthly limit, used this billing cycle) from the Apify account, or (None, None)."""
+    """(monthly limit, used this billing cycle, cycle end date or None) from the Apify account, or (None, None, None)."""
     try:
         d = requests.get(f"{collect.API}/users/me/limits", params={"token": token}, timeout=30).json()["data"]
-        return float(d["limits"]["maxMonthlyUsageUsd"]), float(d["current"]["monthlyUsageUsd"])
+        end = None
+        try:
+            end = date.fromisoformat(d["monthlyUsageCycle"]["endAt"][:10])
+        except Exception:
+            pass
+        return float(d["limits"]["maxMonthlyUsageUsd"]), float(d["current"]["monthlyUsageUsd"]), end
     except Exception as e:
         print("  Apify limits not read:", str(e)[:120])
-        return None, None
+        return None, None, None
+
+
+def meta_reserve(today, period_end):
+    """Dollars to keep back for the Meta checks still due before the Apify period resets."""
+    days_left = max(1, ((period_end - today).days + 1) if period_end else 15)
+    n = 0.0
+    for r in roster.load():
+        if not r.get("meta_page_id"):
+            continue
+        every = int(r["meta_every"]) if r.get("meta_every") else GROUPS.get(r.get("group"), GROUPS["low"])[0]
+        pages = str(r["meta_page_id"]).count(";") + 1
+        n += pages * days_left / every  # checks left this period, on average
+    return max(META_RESERVE, round(n * META_TYPICAL, 2))
 
 
 def last_checks():
@@ -100,10 +123,14 @@ def due(now, platforms=("meta", "google"), force=False):
             else:
                 ok = age >= days - 1
             if ok:
-                order = 1 + list(GROUPS).index(r.get("group") if r.get("group") in GROUPS else "low")
-                if weekly and p == "meta":  # weekly Meta first
-                    order = 0
-                jobs.append(((order, 0 if d else 1, -age if d else rank), p, r, d))
+                g = list(GROUPS).index(r.get("group") if r.get("group") in GROUPS else "low")
+                if p == "meta":  # every Meta check before any Google check (see the top of this file)
+                    order = 0 if weekly else 1 + g
+                    fresh = 0 if not d else 1  # never checked on Meta: no data at all yet, so first in its group
+                else:
+                    order = 10 + g
+                    fresh = 0 if d else 1
+                jobs.append(((order, fresh, -age if d else rank), p, r, d))
     jobs.sort(key=lambda j: j[0])
     return jobs
 
@@ -117,6 +144,37 @@ def mark(st, now, platforms, fails, paused=()):
     for p in platforms:
         if p in paused or not any(j[1] == p for j in left):
             st[f"{p}_last"] = now.date().isoformat()
+
+
+def last_meta_ads(slug):
+    """(date, number of ads) of this resort's latest Meta check that found ads, or (None, 0)."""
+    best = (None, 0)
+    for d, sl, path in library.raw_files("meta"):
+        if sl == slug:
+            n = sum(1 for a in library.read_raw(path) if isinstance(a, dict) and not a.get("checked_empty"))
+            if n:
+                best = (d, n)
+    return best
+
+
+def ad_library_link(r):
+    pid = str(r.get("meta_page_id") or "").split(";")[0].strip()
+    return (f"https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country={r.get('country') or 'US'}"
+            f"&view_all_page_id={pid}")
+
+
+def flag_suspect(suspects, r, today, empty):
+    """Keeps data/meta_suspect.json: resorts whose Meta check came back empty although they had Meta ads in the
+    last 35 days. Sometimes they really stopped; sometimes the scraper missed live ads (Telluride, Dec 2026).
+    The weekly report lists them with an Ad Library link so you can look."""
+    slug = r["slug"]
+    if not empty:
+        suspects.pop(slug, None)
+        return
+    d, n = last_meta_ads(slug)
+    if d and (date.fromisoformat(today) - date.fromisoformat(d)).days <= 35:
+        e = suspects.setdefault(slug, {"name": r.get("resort") or slug, "empty_since": today})
+        e.update({"last_ads": d, "ads_then": n, "last_empty": today, "link": ad_library_link(r)})
 
 
 def google_cap(slug, d):
@@ -234,6 +292,7 @@ def run(st, now, platforms=("meta", "google"), force=False):
     today = now.date().isoformat()
     fails = {k: v for k, v in library.load_json(FAILS, {}).items() if v == today}
     zeros = library.load_json(EMPTY, {})
+    suspects = library.load_json(SUSPECT, {})
     jobs = [j for j in due(now, platforms, force) if f"{j[1]}:{j[2]['slug']}" not in fails]
     if not jobs:
         print("No collection due")
@@ -242,17 +301,17 @@ def run(st, now, platforms=("meta", "google"), force=False):
     if not token:
         print("APIFY_TOKEN is not set - no collection")
         return
-    cap, used = apify_limits(token)
+    cap, used, period_end = apify_limits(token)
     budget = min(BUDGET, cap) if cap else BUDGET
     spent = used if used is not None else month_spend(now.date())  # Apify's own figure for this billing period
+    reserve = meta_reserve(now.date(), period_end)
     left, picked, starved = budget - spent, [], set()
     for _, p, r, d in jobs:
         if p == "meta":
             est = EST["meta_pass" if r.get("state") == "PASS" else "meta"] * max(1, str(r.get("meta_page_id") or "").count(";") + 1)
         else:
             est = EST["google_first" if not d else "google"] * (2 if d and google_cap(r["slug"], d) > GOOGLE_CAP else 1)
-        reserved = p == "meta" and r.get("group") == "prospect"  # the reserve is for prospects' Meta only
-        room = left - (0 if reserved else META_RESERVE)
+        room = left if p == "meta" else left - reserve  # the reserve is for Meta; Google gets what's above it
         if len(picked) < MAX_JOBS and est <= room:
             left -= est
             picked.append((p, r, d))
@@ -260,8 +319,11 @@ def run(st, now, platforms=("meta", "google"), force=False):
             starved.add(p)
     wait = len(jobs) - len(picked)
     print(f"Collection: {len(jobs)} jobs due ({sum(j[2].get('tier') == 'weekly' for j in jobs)} weekly), running {len(picked)}; "
-          f"Apify ${spent:.2f} used of ${budget:.2f} this period" + (f"; {wait} wait for the next run / period" if wait else "")
-          + ("; low on credit: only prospects' Meta runs until the Apify period resets" if starved else ""))
+          f"Apify ${spent:.2f} used of ${budget:.2f} this period"
+          + (f" (resets after {period_end})" if period_end else "") + f", ${reserve:.2f} kept for Meta"
+          + (f"; {wait} wait for the next run / period" if wait else "")
+          + ("; low on credit: " + ("Meta paused too" if "meta" in starved else "Google paused, Meta keeps going")
+             + " until the Apify period resets" if starved else ""))
     # a platform the budget has run out for doesn't hold up the Monday report
     paused = tuple(p for p in starved if not any(x[0] == p for x in picked))
     if not picked:
@@ -289,6 +351,9 @@ def run(st, now, platforms=("meta", "google"), force=False):
             fails[label] = today
             return {"label": label, "actor": actor, "status": "ERROR", "items": 0, "cost_usd": 0,
                     "run_id": "", "started": "", "finished": ""}
+        if info["status"] == "SUCCEEDED" and p == "meta":
+            with _LOCK:
+                flag_suspect(suspects, r, today, not items)
         if info["status"] == "SUCCEEDED" and p == "meta" and not items:
             seen = zeros.setdefault(label, [])
             if today not in seen:
@@ -311,6 +376,7 @@ def run(st, now, platforms=("meta", "google"), force=False):
     collect.append_runs(infos)
     library.save_json(FAILS, fails, indent=1)
     library.save_json(EMPTY, zeros, indent=1)
+    library.save_json(SUSPECT, suspects, indent=1)
     meta_alert(infos, today)  # emails you when Meta collection breaks, and when it's back
     metas = [i for i in infos if i["label"].startswith("meta:") and i["status"] == "SUCCEEDED"]
     if len(metas) >= 3 and not any(i["items"] for i in metas):

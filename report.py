@@ -67,7 +67,9 @@ def gather(out, now, since=None):
     return {"since": since, "today": today, "new": sorted(new, key=lambda a: (a["n"], a["p"])), "ended": ended,
             "live": live, "top": top, "by_resort": by_resort, "mix": mix,
             "standouts": [a for a in new + top if a.get("stand")][:6],
-            "offers": [a for a in new if a.get("offer") or a.get("prices") or a.get("deadline")]}
+            "offers": [a for a in new if a.get("offer") or a.get("prices") or a.get("deadline")],
+            "suspect": sorted(library.load_json(os.path.join(library.DATA, "meta_suspect.json"), {}).values(),
+                              key=lambda e: e.get("name") or "")}
 
 
 def row(a):
@@ -162,6 +164,13 @@ def render(g, summary, img_for, notice=None, for_site=False):
             if notice else "")
     more_new = (f"<p style='font:13px Arial;color:#5B6B7B'>+ {len(g['new']) - len(new_cards)} more new ads on the "
                 f"<a href='{SITE_URL}'>ad library site</a>.</p>") if len(g["new"]) > len(new_cards) else ""
+    suspect = "".join(f"<li style='margin:4px 0'><b>{escape(e['name'])}</b>: {e['ads_then']} Meta ads on {fmt_day(e['last_ads'])}, "
+                      f"none found since {fmt_day(e['empty_since'])} &middot; <a href='{escape(e['link'])}'>check Facebook's Ad Library</a></li>"
+                      for e in g.get("suspect", []))
+    suspect_html = (h2('Check these on Facebook') + "<div style='font-size:12px;color:#5B6B7B;margin-bottom:6px'>Their Meta checks came back "
+                    "empty although they were running ads recently. Usually they really stopped, but the scraper sometimes misses "
+                    "live ads. If Facebook still shows ads for one, tell Claude so the scraper can be looked at.</div>"
+                    f"<ul style='padding-left:18px;margin:0'>{suspect}</ul>") if suspect else ""
     head = "" if for_site else ""
     return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Resort ads weekly - {fmt_day(g['today'])}</title></head>
@@ -187,6 +196,7 @@ def render(g, summary, img_for, notice=None, for_site=False):
 <th style="padding:5px 8px;text-align:left;font:10px Arial;text-transform:uppercase">Resort</th><th style="padding:5px 8px;text-align:right;font:10px Arial;text-transform:uppercase">New</th>
 <th style="padding:5px 8px;text-align:right;font:10px Arial;text-transform:uppercase">Stopped</th><th style="padding:5px 8px;text-align:right;font:10px Arial;text-transform:uppercase">Meta live</th>
 <th style="padding:5px 8px;text-align:right;font:10px Arial;text-transform:uppercase">Google live</th></tr>{resorts}</table>
+{suspect_html}
 <p style="font-size:12px;color:#888;margin-top:22px">Meta shows US ads only while they run, so Meta history starts Nov 10, 2026. Google history goes back years.
 Scores are estimates from behaviour; neither platform publishes spend or results.</p>
 </div></body></html>"""
@@ -196,6 +206,9 @@ def text_version(g, summary):
     lines = [f"Resort ads weekly {g['since']} to {g['today']}", "", summary or "", "",
              f"New ads: {len(g['new'])}  Stopped: {len(g['ended'])}", ""]
     lines += [f"- {row(a)}" for a in g["new"][:40]]
+    if g.get("suspect"):
+        lines += ["", "Check these on Facebook (Meta came back empty although they ran ads recently):"]
+        lines += [f"- {e['name']}: {e['link']}" for e in g["suspect"]]
     lines += ["", f"Full library: {SITE_URL}"]
     return "\n".join(lines)
 
