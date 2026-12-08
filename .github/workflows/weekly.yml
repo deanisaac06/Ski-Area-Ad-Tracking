@@ -1,8 +1,9 @@
 name: Ad library (weekly)
 on:
   schedule:
-    # every hour on Mon, Tue, Thu, Fri - run.py only does what's due, so extra or late runs are harmless
-    - cron: "41 * * * 1,2,4,5"
+    # every hour, every day - run.py only does what's due, so extra or late runs are harmless. GitHub's own timer
+    # often skips or delays these (Dec 1-8 2026: 10 of ~120 fired), so "next-run" below is the backup
+    - cron: "41 * * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -10,12 +11,12 @@ on:
         default: "auto"
 permissions:
   contents: write
-  actions: write      # lets a run start the next catch-up run when the AI backlog isn't done
-concurrency: collect
+  actions: write      # lets a run start the next catch-up run, and the next hourly run
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    concurrency: collect
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,6 +40,8 @@ jobs:
           REPORT_TO: ${{ secrets.REPORT_TO }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
           APIFY_MONTHLY_BUDGET: ${{ vars.APIFY_MONTHLY_BUDGET }}
+          GOOGLE_MONTHLY_BUDGET: ${{ vars.GOOGLE_MONTHLY_BUDGET }}
+          GH_TOKEN: ${{ github.token }}   # health.py reads the Instagram tracker's run status
           ACTION: ${{ inputs.action || 'auto' }}
         run: |
           case "$ACTION" in
@@ -80,3 +83,26 @@ jobs:
             data/
             docs/
           retention-days: 14
+
+  next-run:
+    # Every run queues the next one for the coming hh:41, so collection keeps going even when GitHub's schedule
+    # doesn't fire. Only one of these waits at a time (concurrency), and it doesn't start a run if one already
+    # started in the last 30 minutes (GitHub's schedule, a catch-up run or a manual one), so runs never pile up.
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    concurrency: clock
+    steps:
+      - name: Wait for the next hour, then start it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          now=$(date +%s); next=$(( now / 3600 * 3600 + 41 * 60 ))
+          while [ "$next" -le $(( now + 300 )) ]; do next=$(( next + 3600 )); done
+          echo "Sleeping until $(date -u -d @$next +%H:%M) UTC"; sleep $(( next - now ))
+          recent=$(gh run list -R "$GITHUB_REPOSITORY" --workflow weekly.yml --limit 10 --json createdAt \
+                     --jq '[.[] | select((now - (.createdAt | fromdateiso8601)) < 1800)] | length')
+          if [ "$recent" -gt 0 ]; then echo "A run already started in the last 30 minutes - not starting another"; exit 0; fi
+          gh workflow run weekly.yml -R "$GITHUB_REPOSITORY" --ref main
+          echo "Started the next hourly run"

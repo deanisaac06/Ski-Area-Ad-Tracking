@@ -5,15 +5,16 @@ with a weekly emailed report.
 
 **Site:** https://deanisaac06.github.io/Ski-Area-Ad-Tracking/ (GitHub Pages, served from `docs/`)
 
-## What runs when (`.github/workflows/weekly.yml`, hourly on Mon/Tue/Thu/Fri; `run.py` only does what's due)
+## What runs when (`.github/workflows/weekly.yml`, every hour, and each run starts the next one because GitHub's own timer often skips runs; `run.py` only does what's due)
 | Step | When |
 |---|---|
-| Meta collection (active US ads per resort page, via Apify) | Mondays + Thursdays |
-| Google collection: free listing from Google's Ads Transparency Center (`gfree.py`), then Apify only for ads not already in the library | Mondays |
+| Meta collection (active US ads per resort page, via Apify) | every 3–14 days by group, more often in the spring and fall sale seasons; resorts with no Meta ads lately half as often (`cadence.py`). All due Meta checks run before any Google check |
+| Google collection: free listing from Google's Ads Transparency Center (`gfree.py`), then Apify only for ads not already in the library | each resort every 2–12 weeks by group; dates for every ad free, text for a few new ads per check, at most $4 a month |
 | Save images to `docs/media/` (Meta links expire in ~5 days), then move them and the videos to Cloudflare R2 (`r2.py`) so the site stays under GitHub Pages' 1 GB limit | every run |
 | AI tags with Gemini (Groq/Cloudflare while Gemini is busy): campaign type, offer, prices, deadline, standouts | every run, newest first |
 | Catch-up: if tags or video notes are still waiting and the run made progress, it queues a `tag` run (no collection, up to 200 AI calls) | right after any run; progress in `data/backlog.json` |
-| Weekly report: emailed + saved to `docs/reports/` | Mondays ~6–7am Pacific; if the AI summary fails it retries hourly and sends without it after 24h |
+| Weekly report: emailed + saved to `docs/reports/` | Mondays ~6–7am Pacific, once Monday's checks are in; if they still aren't by Wednesday ~6am Pacific it goes out with a note. If the AI summary fails it retries hourly and sends without it after 24h. Lists resorts whose Meta checks came back empty after running ads recently (`data/meta_suspect.json`) |
+| Health check (`health.py`): emails you when something has been stuck 3+ days (Meta, Google, AI tags, pictures, the Instagram tracker), right away if the Apify credit runs out or the report is missing | every run |
 | Rebuild the site data (`docs/data.js`) and spreadsheets (`data/ads_*.csv`) | every run |
 
 Run it by hand: **Actions → Ad library (weekly) → Run workflow**, with action `auto`, `collect-meta`,
@@ -33,5 +34,5 @@ Run it by hand: **Actions → Ad library (weekly) → Run workflow**, with actio
 (Gmail sender, app password, recipient; same values as the Instagram tracker).
 
 ## Costs
-Apify free plan ($5/month credit): Meta is close to free. Google is about $0.002 per ad, and only ads the library doesn't have yet are paid for:
+Apify $19/month plan, shared by everything on the account. Meta is about $0.007 a check (~$5–9 a month), and enough for every Meta check left in the billing period is kept back; Google only spends what's above that, capped at $4 a month (`GOOGLE_MONTHLY_BUDGET` repository variable). Google is about $0.002 per ad, and only ads the library doesn't have yet are paid for:
 the list of each resort's ads (and the last-shown dates of ones we already have) comes free from `gfree.py`.
