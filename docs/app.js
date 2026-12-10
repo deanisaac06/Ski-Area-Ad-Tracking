@@ -311,6 +311,7 @@ return `<div class="sec"><h3>Labels</h3><dl class="tags">${L2.map(([k,l,v])=>`<d
 
 function openAd(id){
 const a=ADS.find(x=>x.key===id); if(!a) return;
+try{ history.replaceState(null,'','#r='+encodeURIComponent(a.slug)+'&ad='+encodeURIComponent(a.key)); }catch(_){}
 const d=$('#drawer');
 const libLink=a.p==='meta'?'Open in Meta Ad Library ↗':'Open in Google Ads Transparency ↗';
 const yt=a.yt?'https://www.youtube.com/watch?v='+a.yt:'';
@@ -407,5 +408,15 @@ $('#scrim').addEventListener('click',closeSide);
 window.RAL={go,openAd,render,setF};
 document.addEventListener('peers-ready',()=>render());
 render();
+// Deep links (the Ski Area Atlas uses these): #r=<resort slug> opens that resort's ads; &ad=<ad key> also opens the ad
+function fromHash(){
+const h=new URLSearchParams(location.hash.replace(/^#/,'')), slug=h.get('r'), key=h.get('ad');
+if(!slug&&!key) return;
+const ad=key&&ADS.find(a=>a.key===key), a0=ad||ADS.find(a=>a.slug===slug);
+if(!a0) return;
+if(!(st.folder.t==='n'&&st.folder.v===a0.n)) go({t:'n',v:a0.n});
+if(ad&&!$('#drawer').open) openAd(ad.key);
+}
+window.addEventListener('hashchange',fromHash); fromHash();
 })();
 
