@@ -29,7 +29,8 @@ GENERIC = {"ski", "skiing", "resort", "resorts", "mountain", "mountains", "mtn",
            "basin", "peak", "bowl", "snow", "club", "holdings", "group", "operating", "operations", "management",
            "sports", "recreation", "winter", "national", "lake", "lakes", "ridge", "hill", "hills", "www", "com"}
 AGENCY = (r"media|marketing|agency|advertis|digital|creative|interactive|communications|strateg|partners|collective|"
-          r"studio|consult|promotion|public relations|social|growth|performance|\blabs?\b|\bworks\b")
+          r"studio|consult|promotion|public relations|social|growth|performance|\blabs?\b|\bworks\b|"
+          r"mightyhive|jellyfish|brainlabs|adswerve|eighty five sixty|war room|miles media|townsquare|medianews|gannett|iheart")
 
 def nk(s):
     return re.sub(r"[^a-z0-9]", "", str(s or "").split("(")[0].lower())
@@ -146,8 +147,23 @@ def apply(ads, resorts, today):
         others = sorted((v for v in adv.values() if not cur or v["id"] != cur["id"]), key=lambda v: v["last"], reverse=True)[:4]
         pick = lambda v: {x: v[x] for x in ("name", "kind", "n", "recent", "live", "first", "last")}
         A = {k: flat(ar.get(k)) for k in ("o", "ot", "op", "ag", "ga", "st", "mm", "mml", "mmh") if ar and ar.get(k) not in (None, "", [])}
+        # every advertiser on record with the dates it was buying, oldest first (merged by name: one company, several Google accounts)
+        hist = {}
+        for v in adv.values():
+            h = hist.get(nk(v["name"]))
+            if h is None:
+                hist[nk(v["name"])] = dict(pick(v))
+                continue
+            h["n"] += v["n"]
+            h["recent"] += v["recent"]
+            h["live"] += v["live"]
+            fs = [x for x in (h["first"], v["first"]) if x]
+            h["first"] = min(fs) if fs else ""
+            if v["last"] > h["last"]:
+                h["last"], h["name"] = v["last"], v["name"]
+        history = sorted(hist.values(), key=lambda h: h["first"] or h["last"])[-12:]
         r["buyer"] = {"cur": pick(cur) if cur else None, "others": [pick(v) for v in others],
-                      "changes": (s.get("changes") or [])[-6:], "atlas": A}
+                      "changes": (s.get("changes") or [])[-6:], "atlas": A, "history": history}
     library.save_json(STATE, st, indent=1)
     sent = send(alerts) if alerts and not boot else False
     n = sum(1 for r in resorts if (r.get("buyer") or {}).get("cur"))
