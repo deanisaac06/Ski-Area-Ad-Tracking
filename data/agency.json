@@ -8,9 +8,10 @@
  },
  "taos-ski-valley": {
   "known": {
-   "AR10706825840785620993": "TAOS SKI VALLEY, INC."
+   "AR10706825840785620993": "TAOS SKI VALLEY, INC.",
+   "AR11644519361594523649": "Taos Ski Valley Inc"
   },
-  "current": "AR10706825840785620993",
+  "current": "AR11644519361594523649",
   "changes": []
  },
  "whitefish-mountain": {
@@ -79,10 +80,23 @@
  "holiday-valley": {
   "known": {
    "AR02381790623851085825": "WIN-SUM Ski Corp.",
-   "AR11042329315646636033": "Win-Sum Ski Corp."
+   "AR11042329315646636033": "Win-Sum Ski Corp.",
+   "AR04740671926505046017": "Lee Enterprises, Inc."
   },
   "current": "AR02381790623851085825",
-  "changes": []
+  "changes": [
+   {
+    "date": "2026-12-12",
+    "from": "WIN-SUM Ski Corp.",
+    "from_kind": "resort",
+    "to": "Lee Enterprises, Inc.",
+    "to_kind": "other",
+    "ads": 4,
+    "first": "2026-12-12",
+    "url": "https://adstransparency.google.com/advertiser/AR04740671926505046017/creative/CR09989918738779996161",
+    "still": true
+   }
+  ]
  },
  "sugar-bowl": {
   "known": {
