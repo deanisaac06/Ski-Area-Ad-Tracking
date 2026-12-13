@@ -27,6 +27,7 @@ Run it by hand: **Actions → Ad library (weekly) → Run workflow**, with actio
 - `meta_pages.csv`: Facebook page ids found by hand for resorts the atlas had none for (one row per page; grouped rows like Liberty / Roundtop / Whitetail list one per resort)
 - `r2.py`: moves saved videos and pictures to Cloudflare R2 (`python r2.py --status` shows how much is where)
 - `docs/index.html` + `docs/app.js`: the site
+- `docs/logos/` + `docs/logos.js`: resort logos shown next to resort names, copied from the Ski Area Atlas (`python sync_logos.py <path to Ski-Area-Atlas>` refreshes them)
 
 ## Secrets
 `APIFY_TOKEN` (required), `GEMINI_API_KEY` (AI tags + summary), `SMTP_USER`, `SMTP_PASS`, `REPORT_TO`

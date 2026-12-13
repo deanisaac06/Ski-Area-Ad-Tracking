@@ -91,6 +91,9 @@ warn:'<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="
 doc:'<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 8h5M5.5 10.5h5M5.5 5.5h2.5" stroke="currentColor" stroke-width="1.2"/></svg>'
 };
 const same=f=>f.t==='gone'?st.status==='gone':st.status!=='gone'&&st.folder.t===f.t&&st.folder.v===f.v;
+// resort logo (docs/logos.js); blank when the resort has none
+const N2SLUG={}; ADS.forEach(a=>{ if(!N2SLUG[a.n]) N2SLUG[a.n]=a.slug; });
+function logo(n,cls=''){ const f=window.LOGOS&&LOGOS[N2SLUG[n]]; return f?`<img class="rlogo ${cls}" src="${esc(f)}" alt="" loading="lazy" onerror="this.remove()">`:''; }
 function node(f,label,count,icon,cls='',tw=''){
 return `<button class="node ${cls}" data-f='${esc(JSON.stringify(f))}' aria-current="${same(f)}">${tw}${icon}<span class="lab">${esc(label)}</span><span class="c">${count}</span></button>`;
 }
@@ -114,7 +117,7 @@ h+=node({t:'rg',v:rg},rg,rn,ico.folder,'d1',`<span class="tw ${ro?'open':''}" da
 if(ro) for(const s of Object.keys(tree[rg]).sort((a,b)=>(STATE[a]||a).localeCompare(STATE[b]||b))){
 const sn=Object.values(tree[rg][s]).reduce((x,y)=>x+y,0), so=st.open['s:'+s];
 h+=node({t:'s',v:s},STATE[s]||s,sn,ico.folder,'d2',`<span class="tw ${so?'open':''}" data-tog="s:${s}" role="button" aria-label="Expand ${STATE[s]||s}">▶</span>`);
-if(so) for(const n of Object.keys(tree[rg][s]).sort()) h+=node({t:'n',v:n},n,tree[rg][s][n],ico.folder,'d3','<span class="tw"></span>');
+if(so) for(const n of Object.keys(tree[rg][s]).sort()) h+=node({t:'n',v:n},n,tree[rg][s][n],logo(n)||ico.folder,'d3','<span class="tw"></span>');
 }
 }
 $('#side').innerHTML=h;
@@ -188,7 +191,7 @@ function render(){
 renderSide(); renderFacets(); renderActive();
 const fi=folderInfo();
 $('#crumbs').innerHTML=[`<button data-f='{"t":"all"}'>All ads</button>`].concat(fi.crumbs.map(([f,l])=>`<button data-f='${esc(JSON.stringify(f))}'>${esc(l)}</button>`)).join('<span>›</span>')+(st.folder.t!=='all'?`<span>›</span><span class="cur">${esc(fi.title)}</span>`:'');
-$('#ftitle').textContent=fi.title;
+$('#ftitle').innerHTML=(st.folder.t==='n'?logo(st.folder.v,'big'):'')+esc(fi.title);
 const b=base();
 const cc={}; b.forEach(a=>a.camp.forEach(c=>cc[c]=(cc[c]||0)+1));
 $('#tabs').innerHTML=`<button class="tab" data-c="" aria-pressed="${!st.camp}">All campaigns <span class="c">${b.length}</span></button>`+
@@ -216,13 +219,13 @@ const shown=list.slice(0,st.limit||240);
 if(st.view==='grid'){
 $('#results').innerHTML=`<div class="grid">`+shown.map(a=>`<button class="card${a.gone?' gone':a.live?'':' ended'}" data-id="${a.key}">
 <div class="thumb">${visual(a)}${pbadge(a)}${a.gone?'<span class="badge tr warn">Unavailable</span>':a.isnew?'<span class="badge tr new">New</span>':!a.live?'<span class="badge tr">Stopped</span>':''}${a.stand?'<span class="badge bl stand">Standout</span>':''}${saved.has(a.key)?'<span class="badge br">★</span>':''}</div>
-<div class="cbody"><div class="cname">${esc(a.n)}</div>${campLine(a)}${tagLine(a)}
+<div class="cbody"><div class="cname">${logo(a.n)}${esc(a.n)}</div>${campLine(a)}${tagLine(a)}
 ${a.offer?`<div class="coffer">${esc(a.offer)}</div>`:''}${qline(a)}${window.PEERS&&PEERS.ok?PEERS.card(a):''}
 <div class="crow"><span>${shortDate(a.start)} · ${a.days||0}d ${a.live?'live':'ran'}</span>${perf(a)}</div></div></button>`).join('')+`</div>`;
 } else {
 $('#results').innerHTML=`<div class="tblwrap"><table><thead><tr><th></th><th>Resort</th><th>Campaign</th><th>Funnel</th><th>Platform</th><th>Format</th><th>Launched</th><th>Days</th><th>Score</th></tr></thead><tbody>`+
 shown.map(a=>`<tr data-id="${a.key}"><td><div class="mini">${a.img?`<img src="${esc(a.img)}" alt="" loading="lazy">`:''}</div></td>
-<td><div style="font-weight:600">${esc(a.n)}${a.stand?' <span class="badge stand" style="position:static">Standout</span>':''}${a.gone?' <span class="badge warn" style="position:static">Unavailable</span>':''}</div><div class="copyline">${esc(a.gone?'Content unavailable: '+why(a):(a.offer||a.copy||'No copy captured'))}</div>${tagLine(a)}</td>
+<td><div style="font-weight:600">${logo(a.n)}${esc(a.n)}${a.stand?' <span class="badge stand" style="position:static">Standout</span>':''}${a.gone?' <span class="badge warn" style="position:static">Unavailable</span>':''}</div><div class="copyline">${esc(a.gone?'Content unavailable: '+why(a):(a.offer||a.copy||'No copy captured'))}</div>${tagLine(a)}</td>
 <td>${campLine(a)}</td><td class="num">${esc(a.obj||'—')}</td><td class="num">${PN[a.p]}</td><td class="num">${esc(a.kind)}</td><td class="num">${fmtDate(a.start)}</td><td class="num">${a.days||0}d ${a.live?'':'(stopped)'}</td>
 <td>${perf(a)}</td></tr>`).join('')+`</tbody></table></div>`;
 }
@@ -315,7 +318,7 @@ try{ history.replaceState(null,'','#r='+encodeURIComponent(a.slug)+'&ad='+encode
 const d=$('#drawer');
 const libLink=a.p==='meta'?'Open in Meta Ad Library ↗':'Open in Google Ads Transparency ↗';
 const yt=a.yt?'https://www.youtube.com/watch?v='+a.yt:'';
-d.innerHTML=`<div class="dhead"><div><h2 id="dtitle">${esc(a.n)}</h2><div class="sub">${esc(STATE[a.s]||a.s)} · ${PN[a.p]} ${esc(a.kind)}${a.advertiser?' · '+esc(a.advertiser):''}${a.gone?' · <b style="color:#B42318">Unavailable</b>':''}</div></div>
+d.innerHTML=`<div class="dhead"><div><h2 id="dtitle">${logo(a.n,'big')}${esc(a.n)}</h2><div class="sub">${esc(STATE[a.s]||a.s)} · ${PN[a.p]} ${esc(a.kind)}${a.advertiser?' · '+esc(a.advertiser):''}${a.gone?' · <b style="color:#B42318">Unavailable</b>':''}</div></div>
 <div class="acts"><button class="btn" id="saveBtn">${saved.has(a.key)?'★ Saved':'☆ Save'}</button><button class="btn" id="closeBtn">Close</button></div></div>
 <div class="dbody">
 ${qbox(a)}
