@@ -92,7 +92,7 @@ doc:'<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d=
 };
 const same=f=>f.t==='gone'?st.status==='gone':st.status!=='gone'&&st.folder.t===f.t&&st.folder.v===f.v;
 // resort logo (docs/logos.js); blank when the resort has none
-const N2SLUG={}; ADS.forEach(a=>{ if(!N2SLUG[a.n]) N2SLUG[a.n]=a.slug; });
+const N2SLUG={}; ADS.forEach(a=>{ if(!N2SLUG[a.n]) N2SLUG[a.n]=a.slug; }); L.resorts.forEach(r=>{ if(!N2SLUG[r.n]) N2SLUG[r.n]=r.slug; });
 function logo(n,cls=''){ const f=window.LOGOS&&LOGOS[N2SLUG[n]]; return f?`<img class="rlogo ${cls}" src="${esc(f)}" alt="" loading="lazy" onerror="this.remove()">`:''; }
 function node(f,label,count,icon,cls='',tw=''){
 return `<button class="node ${cls}" data-f='${esc(JSON.stringify(f))}' aria-current="${same(f)}">${tw}${icon}<span class="lab">${esc(label)}</span><span class="c">${count}</span></button>`;
@@ -127,7 +127,7 @@ const f=st.folder, T={all:st.status==='gone'?'Unavailable ads':'All ads',live:'L
 if(T[f.t]) return {title:T[f.t],crumbs:[]};
 if(f.t==='rg') return {title:f.v,crumbs:[]};
 if(f.t==='s'){ const rg=ADS.find(a=>a.s===f.v).rg; return {title:STATE[f.v]||f.v,crumbs:[[{t:'rg',v:rg},rg]]}; }
-const a0=ADS.find(a=>a.n===f.v); return {title:f.v,crumbs:[[{t:'rg',v:a0.rg},a0.rg],[{t:'s',v:a0.s},STATE[a0.s]||a0.s]]};
+const a0=ADS.find(a=>a.n===f.v)||L.resorts.find(r=>r.n===f.v)||{rg:'',s:''}; return {title:f.v,crumbs:[[{t:'rg',v:a0.rg},a0.rg],[{t:'s',v:a0.s},STATE[a0.s]||a0.s]]};
 }
 
 // agency-label dropdowns (Funnel stage, Audience, Offer type, Flight, Season)
@@ -372,7 +372,7 @@ st.limit=0;
 if(f.t==='gone'){ st.folder={t:'all'}; st.status='gone'; syncSegs(); closeSide(); render(); window.scrollTo({top:0}); return; }
 if(st.status==='gone'){ st.status='all'; syncSegs(); }
 st.folder=f;
-if(f.t==='s'||f.t==='n'){ const a0=ADS.find(a=>f.t==='s'?a.s===f.v:a.n===f.v); st.open['rg:'+a0.rg]=true; st.open['s:'+a0.s]=true; }
+if(f.t==='s'||f.t==='n'){ const a0=ADS.find(a=>f.t==='s'?a.s===f.v:a.n===f.v)||L.resorts.find(r=>f.t==='s'?r.s===f.v:r.n===f.v)||{}; st.open['rg:'+a0.rg]=true; st.open['s:'+a0.s]=true; }
 closeSide(); render(); window.scrollTo({top:0});
 }
 function closeSide(){ $('#side').classList.remove('open'); $('#scrim').classList.remove('on'); $('#browseBtn').setAttribute('aria-expanded','false'); }
@@ -413,9 +413,10 @@ document.addEventListener('peers-ready',()=>render());
 render();
 // Deep links (the Ski Area Atlas uses these): #r=<resort slug> opens that resort's ads; &ad=<ad key> also opens the ad
 function fromHash(){
-const h=new URLSearchParams(location.hash.replace(/^#/,'')), slug=h.get('r'), key=h.get('ad');
+const h=new URLSearchParams(location.hash.replace(/^#/,'')), slug=h.get('r'), key=h.get('ad'), q=h.get('q');
+if(q!=null&&!slug&&!key){ $('#q').value=q; if(st.folder.t!=='all') go({t:'all'}); else { st.limit=0; render(); } return; }   // #q=<text>: search all ads
 if(!slug&&!key) return;
-const ad=key&&ADS.find(a=>a.key===key), a0=ad||ADS.find(a=>a.slug===slug);
+const ad=key&&ADS.find(a=>a.key===key), a0=ad||ADS.find(a=>a.slug===slug)||L.resorts.find(r=>r.slug===slug);   // a tracked resort with no ads yet still opens
 if(!a0) return;
 if(!(st.folder.t==='n'&&st.folder.v===a0.n)) go({t:'n',v:a0.n});
 if(ad&&!$('#drawer').open) openAd(ad.key);
