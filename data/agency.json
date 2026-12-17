@@ -2558,7 +2558,8 @@
  },
  "whistler-blackcomb": {
   "known": {
-   "AR05937783353188024321": "The Vail Corporation"
+   "AR05937783353188024321": "The Vail Corporation",
+   "AR11217543855106686977": "Whistler Heli Skiing"
   },
   "current": "AR05937783353188024321",
   "changes": [
@@ -2572,6 +2573,17 @@
     "first": "2026-08-06",
     "url": "https://adstransparency.google.com/advertiser/AR05937783353188024321/creative/CR16321229260738002945",
     "still": false
+   },
+   {
+    "date": "2026-12-17",
+    "from": "The Vail Corporation",
+    "from_kind": "resort",
+    "to": "Whistler Heli Skiing",
+    "to_kind": "resort",
+    "ads": 1,
+    "first": "2026-12-17",
+    "url": "https://adstransparency.google.com/advertiser/AR11217543855106686977/creative/CR04494698711376461825",
+    "still": true
    }
   ]
  },
