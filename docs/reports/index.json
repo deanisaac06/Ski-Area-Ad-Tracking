@@ -62,5 +62,13 @@
   "new": 0,
   "ended": 0,
   "ai": true
+ },
+ {
+  "date": "2026-12-21",
+  "since": "2026-12-02",
+  "file": "reports/2026-12-21.html",
+  "new": 1711,
+  "ended": 550,
+  "ai": true
  }
 ]
