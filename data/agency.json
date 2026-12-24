@@ -2775,7 +2775,8 @@
  },
  "grouse-mountain": {
   "known": {
-   "AR16056842026162847745": "Northland at Grouse, Limited Partnership"
+   "AR16056842026162847745": "Northland at Grouse, Limited Partnership",
+   "AR12081998330863812609": "GROUSE MOUNTAIN MANAGEMENT, INC."
   },
   "current": "AR16056842026162847745",
   "changes": [
@@ -2998,9 +2999,10 @@
  },
  "mont-sutton": {
   "known": {
-   "AR15454630505378480129": "SKI SUTTON INC."
+   "AR15454630505378480129": "SKI SUTTON INC.",
+   "AR09739345536367984641": "Mont Sutton"
   },
-  "current": "AR15454630505378480129",
+  "current": "AR09739345536367984641",
   "changes": [
    {
     "date": "2026-11-13",
@@ -3011,6 +3013,17 @@
     "ads": 30,
     "first": "2023-12-22",
     "url": "https://adstransparency.google.com/advertiser/AR15454630505378480129/creative/CR04046953524729217025",
+    "still": false
+   },
+   {
+    "date": "2026-12-24",
+    "from": "SKI SUTTON INC.",
+    "from_kind": "resort",
+    "to": "Mont Sutton",
+    "to_kind": "resort",
+    "ads": 3,
+    "first": "2026-12-03",
+    "url": "https://adstransparency.google.com/advertiser/AR09739345536367984641/creative/CR13313012863581814785",
     "still": false
    }
   ]
