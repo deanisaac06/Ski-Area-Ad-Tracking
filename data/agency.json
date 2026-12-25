@@ -81,7 +81,8 @@
   "known": {
    "AR02381790623851085825": "WIN-SUM Ski Corp.",
    "AR11042329315646636033": "Win-Sum Ski Corp.",
-   "AR04740671926505046017": "Lee Enterprises, Inc."
+   "AR04740671926505046017": "Lee Enterprises, Inc.",
+   "AR17510680639018369025": "Delve Partners Inc"
   },
   "current": "AR02381790623851085825",
   "changes": [
@@ -94,6 +95,17 @@
     "ads": 4,
     "first": "2026-12-12",
     "url": "https://adstransparency.google.com/advertiser/AR04740671926505046017/creative/CR09989918738779996161",
+    "still": true
+   },
+   {
+    "date": "2026-12-25",
+    "from": "WIN-SUM Ski Corp.",
+    "from_kind": "resort",
+    "to": "Delve Partners Inc",
+    "to_kind": "agency",
+    "ads": 1,
+    "first": "2026-11-23",
+    "url": "https://adstransparency.google.com/advertiser/AR17510680639018369025/creative/CR11124300553197191169",
     "still": true
    }
   ]
@@ -2589,7 +2601,8 @@
  },
  "big-white": {
   "known": {
-   "AR09852337252523311105": "Peter Charles Plimmer"
+   "AR09852337252523311105": "Peter Charles Plimmer",
+   "AR12042836063144640513": "Mightyhive Holdings Ltd"
   },
   "current": "AR09852337252523311105",
   "changes": [
